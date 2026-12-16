@@ -1,10 +1,19 @@
 import QRCode from "qrcode";
 import { spendStatus, SPEND_RULE } from "@/lib/spend-reward";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import SaveActions from "./save-actions";
 import { db } from "@/lib/db";
 import { appUrl, firstName, fmtDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
+  const c = await db.customer.findUnique({ where: { profileToken: params.token }, select: { deletedAt: true, restaurant: { select: { name: true } } } });
+  if (!c || c.deletedAt) return {};
+  return { title: `${c.restaurant.name} card`, manifest: `/api/me/${params.token}/manifest`, icons: { apple: `/api/pwa-icon/180` }, appleWebApp: { capable: true, title: `${c.restaurant.name} card` } };
+}
+
 export default async function Me({ params }: { params: { token: string } }) {
   const c = await db.customer.findUnique({ where: { profileToken: params.token }, include: { restaurant: true, loyaltyAccount: true } });
   if (!c || c.deletedAt) notFound();
@@ -28,6 +37,8 @@ export default async function Me({ params }: { params: { token: string } }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={myQr} alt="My member QR" className="mx-auto my-2 h-56 w-56" />
         <p className="text-sm">Show this to our team every time you pay.</p>
+        
+<SaveActions token={c.profileToken} />
         <p className="mt-3 font-semibold">{goal.spent.toFixed(2)} / {SPEND_RULE.target} zł in {SPEND_RULE.windowDays} days</p>
         <progress className="w-full" value={Math.min(goal.spent, SPEND_RULE.target)} max={SPEND_RULE.target} />
         <p className="text-sm">{goal.reward ? <a className="underline" href={`/c/${goal.reward.code}`}>🎉 {goal.reward.title} is ready</a> : `Spend ${goal.left.toFixed(2)} zł more to get ${SPEND_RULE.percent}% OFF`}</p>

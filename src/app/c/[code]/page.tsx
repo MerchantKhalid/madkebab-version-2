@@ -2,9 +2,18 @@ import QRCode from "qrcode";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { discountText } from "@/lib/coupons";
-import { eur, fmtDate, firstName } from "@/lib/utils";
+import type { Metadata } from "next";
+import { appUrl, eur, fmtDate, firstName } from "@/lib/utils";
+import SaveActions from "@/app/me/[token]/save-actions";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { code: string } }): Promise<Metadata> {
+  const c = await db.coupon.findUnique({ where: { code: params.code.toUpperCase() }, select: { customer: { select: { profileToken: true, deletedAt: true } }, restaurant: { select: { name: true } } } });
+  if (!c || c.customer.deletedAt) return {};
+  const t = c.customer.profileToken;
+  return { manifest: `/api/me/${t}/manifest`, icons: { apple: `/api/pwa-icon/180` }, appleWebApp: { capable: true, title: `${c.restaurant.name} card` } };
+}
 export default async function CouponPage({ params, searchParams }: { params: { code: string }; searchParams: { welcome?: string } }) {
   const c = await db.coupon.findUnique({ where: { code: params.code.toUpperCase() }, include: { restaurant: true, customer: true } });
   if (!c || c.customer.deletedAt) notFound();
@@ -12,9 +21,17 @@ export default async function CouponPage({ params, searchParams }: { params: { c
   const now = new Date();
   const state = c.status === "VOID" ? "Void" : c.status === "REDEEMED" ? "Redeemed" : c.expiresAt < now ? "Expired" : c.startsAt > now ? "Not yet valid" : "Valid";
   const qr = await QRCode.toDataURL(c.code, { margin: 1, width: 220 });
+  const myQr = await QRCode.toDataURL(`${appUrl()}/me/${c.customer.profileToken}`, { margin: 2, width: 260 });
   return (
     <main className="mx-auto max-w-md p-4">
       {searchParams.welcome && <p className="mb-3 text-center text-lg font-medium">🎉 Welcome, {firstName(c.customer.fullName)}! Your reward is ready.</p>}
+      <div className="card mb-4 text-center">
+        <h2>My {r.name} member QR</h2>
+        <p className="text-sm text-zinc-500">Our team scans this every time you pay.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={myQr} alt="My member QR" className="mx-auto my-2 h-52 w-52" />
+        <SaveActions token={c.customer.profileToken} />
+      </div>
       <div className="overflow-hidden rounded-2xl shadow-lg" style={{ background: r.brandColor }}>
         <div className="p-6 text-white">
           <p className="text-sm opacity-80">{r.name}</p>
@@ -34,8 +51,7 @@ export default async function CouponPage({ params, searchParams }: { params: { c
           </ul>
         </div>
       </div>
-      <p className="mt-4 text-center text-sm text-zinc-500">💡 Save this page: add it to your home screen or take a screenshot.</p>
-      <p className="mt-2 text-center"><a className="text-sm underline" href={`/me/${c.customer.profileToken}`}>Open my member QR & rewards</a></p>
+      <p className="mt-4 text-center"><a className="btn w-full" href={`/me/${c.customer.profileToken}`}>Open my points & rewards</a></p>
     </main>
   );
 }

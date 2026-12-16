@@ -4,7 +4,7 @@ export const DEFAULT_TEMPLATES: Record<string, TemplateDef> = {
   WELCOME: {
     label: "Welcome coupon",
     subject: "Your welcome gift from {{restaurant_name}}",
-    body: "Welcome {{first_name}}! Thank you for joining us. Enjoy {{discount_text}} on your next visit. Your exclusive code is {{coupon_code}}. Valid for {{validity_days}} days. We can't wait to see you again!\n{{coupon_url}}",
+    body: "Welcome {{first_name}}! Thank you for joining us. Enjoy {{discount_text}} on your next visit. Your exclusive code is {{coupon_code}}. Valid for {{validity_days}} days. We can't wait to see you again!\n{{coupon_url}}\n\nYour {{restaurant_name}} card. Show this QR every visit: {{profile_link}}",
   },
   EXISTING: {
     label: "Existing customer (re-scan)",
